@@ -1,6 +1,6 @@
 import streamlit as st
 from datetime import datetime, date
-from zoneinfo import ZoneInfo
+from zoneinfo import ZoneInfo, available_timezones
 import base64
 from pathlib import Path
 from typing import Optional
@@ -73,24 +73,24 @@ def set_styles():
     }}
 
     /* ---- FORCE READABLE TEXT COLORS ---- */
-    html, body, [class*="st-"], .stApp {{
+    .block-container {{
         color: #2f2a23 !important;
     }}
 
-    h1, h2, h3, h4, h5 {{
+    .block-container h1, .block-container h2, .block-container h3, .block-container h4, .block-container h5 {{
         color: #5a3b1e !important;
     }}
 
-    .stMarkdown, .stText, p, li, span {{
+    .block-container .stMarkdown, .block-container .stText, .block-container .stMarkdown p, .block-container .stMarkdown li, .block-container .stMarkdown span {{
         color: #2f2a23 !important;
     }}
 
-    .stCaption, .stMarkdown small {{
+    .block-container .stCaption, .block-container .stMarkdown small {{
         color: #6b5a44 !important;
         opacity: 1 !important;
     }}
 
-    label, .stSelectbox label, .stDateInput label {{
+    .block-container label {{
         color: #2f2a23 !important;
     }}
 
@@ -163,23 +163,66 @@ st.caption("Lectura diaria estilo códice.")
 
 st.sidebar.header("Consulta")
 
+# Prioritize Mexican and commonly used time zones.
+preferred_timezones = [
+    "America/Mexico_City",
+    "America/Cancun",
+    "America/Monterrey",
+    "America/Merida",
+    "America/Chihuahua",
+    "America/Ciudad_Juarez",
+    "America/Hermosillo",
+    "America/Mazatlan",
+    "America/Tijuana",
+    "America/Bahia_Banderas",
+    "America/Matamoros",
+    "America/Ojinaga",
+    "America/New_York",
+    "America/Chicago",
+    "America/Denver",
+    "America/Los_Angeles",
+    "UTC",
+]
+
+all_timezones = available_timezones()
+
+timezone_options = [
+    tz for tz in preferred_timezones
+    if tz in all_timezones
+]
+
+timezone_options += sorted(
+    all_timezones - set(timezone_options)
+)
+
 timezone = st.sidebar.selectbox(
     "Zona horaria",
-    ["America/New_York", "America/Chicago", "America/Denver", "America/Los_Angeles", "UTC"],
-    index=0
+    timezone_options,
+    index=timezone_options.index("America/New_York"),
+    help="Busca y selecciona tu zona horaria."
 )
 
 today_local = datetime.now(ZoneInfo(timezone)).date()
 
+# Initialize the selected date and track timezone changes.
+if (
+    "consulta_fecha" not in st.session_state
+    or st.session_state.get("consulta_timezone") != timezone
+):
+    st.session_state["consulta_fecha"] = today_local
+
+st.session_state["consulta_timezone"] = timezone
+
+# Reset the date without removing the date selector.
 if st.sidebar.button("📅 Hoy"):
-    selected_date = today_local
-else:
-    selected_date = st.sidebar.date_input(
-        "Elige una fecha",
-        value=today_local,
-        min_value=date(1400, 1, 1),
-        max_value=date(2200, 12, 31),
-    )
+    st.session_state["consulta_fecha"] = today_local
+
+selected_date = st.sidebar.date_input(
+    "Elige una fecha",
+    min_value=date(1400, 1, 1),
+    max_value=date(2200, 12, 31),
+    key="consulta_fecha",
+)
 
 result = calculate_date(selected_date)
 
